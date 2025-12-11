@@ -1,12 +1,109 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hello World</title>
-  </head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do App</title>
+    <style>
+        .completed {
+            text-decoration: line-through;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <h1>To-Do App</h1>
+    <input type="text" id="todo-input" placeholder="Enter a new to-do">
+    <input type="datetime-local" id="datetime-input">
+    <button onclick="addTodo()">Add</button>
+    <ul id="todo-list"></ul>
 
-  <body>
-    <h1>Hello World</h1>
-  </body>
+    <script>
+        function addTodo() {
+            const todoInput = document.getElementById('todo-input');
+            const datetimeInput = document.getElementById('datetime-input');
+            const todoText = todoInput.value;
+            const datetimeValue = datetimeInput.value;
+
+            if (todoText.trim() === '' || datetimeValue.trim() === '') {
+                alert('Please enter both a to-do and a date/time.');
+                return;
+            }
+
+            fetch('/todos', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ 'todo': todoText, 'datetime': datetimeValue })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    todoInput.value = '';
+                    datetimeInput.value = '';
+                    loadTodos();
+                }
+            });
+        }
+
+        function deleteTodo(todoId) {
+            fetch(`/todos/${todoId}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    loadTodos();
+                }
+            });
+        }
+
+        function toggleComplete(todoId) {
+            fetch(`/todos/${todoId}/complete`, {
+                method: 'PUT'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    loadTodos();
+                }
+            });
+        }
+
+        function loadTodos() {
+            fetch('/todos')
+                .then(response => response.json())
+                .then(data => {
+                    const todoList = document.getElementById('todo-list');
+                    todoList.innerHTML = '';
+                    data.forEach((todo, index) => {
+                        const li = document.createElement('li');
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.checked = todo.completed;
+                        checkbox.onchange = () => toggleComplete(index);
+
+                        const span = document.createElement('span');
+                        const formattedDate = new Date(todo.datetime).toLocaleString();
+                        span.textContent = `${todo.task} (Due: ${formattedDate}) `;
+                        if (todo.completed) {
+                            li.classList.add('completed');
+                        }
+
+                        const deleteButton = document.createElement('button');
+                        deleteButton.textContent = 'Delete';
+                        deleteButton.onclick = () => deleteTodo(index);
+
+                        li.appendChild(checkbox);
+                        li.appendChild(span);
+                        li.appendChild(deleteButton);
+                        todoList.appendChild(li);
+                    });
+                });
+        }
+
+        window.onload = loadTodos;
+    </script>
+</body>
 </html>
